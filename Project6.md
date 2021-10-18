@@ -54,11 +54,3 @@ Rollback이 일어나면 해당 업데이트리스트를 가장 최근 업데이
 2-1. 만약 변경할 페이지의 `pageLSN`이 지금 undo중인 로그레코드의 LSN보다 이전이라면 undo를 수행할 필요없이 바로 다음 undo로 넘어간다.  
 2-2. 그렇지 않다면 로그에 기록되어있는 offset을 통해 페이지의 내용을 undo해주고 해당 undo에 대한 CLR을 발급한다. 그리고 변경한 page의 pageLSN을 현재 발급한 CLR의 LSN으로 갱신한다. 
 이때, 현재 발급한 CLR이 해당 트랜잭션의 마지막 undo로 발생한 CLR이라면 모든 undo작업이 끝난 것이므로, ROLLBACK 로그를 발급해, 다음 recovery부터는 해당 트랜잭션이 winner로 취급될 수 있도록 한다.  
-
-## Simple test result
-단일 스레드로 key {0~10}에 "commit1 %d" 로 업데이트를 진행하고 commit,  
-key {0~20}에 "abort %d"로 업데이트를 진행하고 abort,  
-key {5~20}에 "commit2 %d"로 업데이트를 진행하고 commit,  
-key {0~20}에 "crash %d"로 업데이트를 진행하고 crash   
-를 진행한 뒤, db를 재시작하고 리커버리 후 key {0~20}에 대한 value를 출력한 결과이다.  
-커밋된 결과만 남아있다.  
