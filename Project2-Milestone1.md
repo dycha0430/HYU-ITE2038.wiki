@@ -159,7 +159,7 @@ parent 노드의 key값은 `n`과 `neighbor`중 오른쪽 노드의 첫번째 ke
 ![delete_internal_redistribution](uploads/b66aef9d46b758329023c35503ea0eca/delete_internal_redistribution.png)
 
 
-# 3. (Naive) designs or required changed for building on-disk b+ tree
+## (Naive) designs or required changed for building on-disk b+ tree
 본 프로젝트는 이미 구현되어있는 in-memory b+ tree를 이용해 on-disk b+ tree를 구현하는 것이다.  
 
 1. 주어진 bpt.c 의 구조체 `node`는 하나의 page와 같다. 이 `node` 대신 `struct page_t` 구조체를 만들어 사용해야한다.  
