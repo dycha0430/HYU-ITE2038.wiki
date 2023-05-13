@@ -1,4 +1,5 @@
-# 1. Possible call path of the insert/delete operation
+# Project2 Milestone1 
+베이스 코드로 주어진 in-memory B+ Tree 의 구조를 이해한다.
 ## 1. Insert  
 ### 1. `insert` function  
 * key값의 중복을 허용하지 않기 때문에, 먼저 중복을 체크한다.
@@ -24,13 +25,13 @@ if (leaf->num_keys < order - 1) {
 return insert_into_leaf_after_splitting(root, leaf, key, pointer);
 ```  
 
-### 2-1. `start_new_tree` function
+### 2. `start_new_tree` function
 인자로 받은 key와 pointer를 갖는 루트로 쓸 leaf 노드를 하나 만든다.  
 
-### 2-2. `insert_into_leaf` function  
+### 3-1. `insert_into_leaf` function  
 새 key가 들어가야할 자리의 뒷부분을 한칸씩 밀고 빈 자리에 key와 pointer를 insert한다.  
 
-### 2-3. `insert_into_leaf_after_splitting` function   
+### 3-2. `insert_into_leaf_after_splitting` function   
 한 노드를 두 노드로 쪼개야 하므로 새로운 leaf를 하나 만든다.  
 ``` c
 new_leaf = make_leaf();
@@ -43,32 +44,27 @@ return insert_into_parent(root, leaf, new_key, new_leaf);
 
 ![insert_split](uploads/99a82df80dbc70e1349e75bf01d869bc/insert_split.png)
 
-### 3. `insert_into_parent` function
+### 4. `insert_into_parent` function
 1. root가 split되어 새 루트가 필요한 경우 `insert_into_new_root` 함수를 호출한다.  
 2. parent 노드가 아직 꽉차지 않았다면 `insert_into_node` 함수를 호출한다.  
 3. parent 노드가 꽉찼다면 `insert_into_node_after_splitting` 함수를 호출한다.  
 
-### 4-1. `insert_into_new_root` function  
+### 5. `insert_into_new_root` function  
 split된 두 노드를 하위 노드로 갖는 루트로 쓸 새 노드를 만든다. 
 
-### 4-2. `insert_into_node` function
+### 6-1. `insert_into_node` function
 split 된 두 노드 중 왼쪽 노드의 parent에서의 index인 `left_index`를 기준으로 그 뒤의 key와 pointer들을 한칸씩 밀고 빈 자리에 key와 오른쪽 노드의 pointer를 insert한다.  
 
-### 4-3. `insert_into_node_after_splitting` function
+### 6-2. `insert_into_node_after_splitting` function
 새로운 Internal Node를 하나 만들어 두 노드에 key,pointer들을 나누어 담는다. 이때도 위의 `insert_into_leaf_after_splitting`과 마찬가지로 새로 만들어진 new_node를 parent노드에 insert 해주어야한다.  
 ``` c
 return insert_into_parent(root, old_node, k_prime, new_node);
 ```
 ![flow_insert](uploads/4eac054061d1aab85f005812760f7e3e/flow_insert.png)
 
+
 ## 2. Delete  
-delete에 관한 것은 아래에서 다룰 것이므로, 여기서는 flow diagram만 첨부한다.  
 ![flow_delete](uploads/ab1ddf9a584524ae46749c91bdba91d0/flow_delete.png)
-
-
-# 2. Detail flow of the structure modification
-B+ tree에서 node를 삭제 시 발생하는 split, merge에 대해 분석한다.
-## 1. Deletion function  
 ### 1. `delete` function
 해당 key가 들어있는 leaf node와 record를 찾아 존재한다면, `delete_entry` 호출 후 record는 메모리 해제한다.  
 
@@ -104,7 +100,8 @@ else
 (delete로 인해 min_keys의 조건을 위배하는 노드를 `n`, 노드 `n`과 merge 혹은 split을 하는 주변 노드를 `neighbor`이라고 할 것임.)  
   
 
-## 2. Merge
+B+ tree에서 node를 삭제 시 발생하는 split, merge에 대해 분석한다.
+## 3. Merge
 ``` c
 node * coalesce_nodes(node * root, node * n, node * neighbor, int neighbor_index, int k_prime)
 ```
@@ -134,7 +131,7 @@ root = delete_entry(root, n->parent, k_prime, n);
 ```
 ![delete_merge](uploads/c4fcaebf060d716f402dce3ca06ad34a/delete_merge.png)
 
-## 3. Redistribute
+## 4. Redistribute
 ``` c
 node * redistribute_nodes(node * root, node * n, node * neighbor, int neighbor_index, 
         int k_prime_index, int k_prime)
@@ -165,8 +162,8 @@ parent 노드의 key값은 `n`과 `neighbor`중 오른쪽 노드의 첫번째 ke
 # 3. (Naive) designs or required changed for building on-disk b+ tree
 본 프로젝트는 이미 구현되어있는 in-memory b+ tree를 이용해 on-disk b+ tree를 구현하는 것이다.  
 
-1. 주어진 bpt.c 의 구조체 `node`는 하나의 page와 같다. 이 `node` 대신 file.h의 `struct page_t`를 사용해야한다.  
-* `node`의 경우, `pointers`에 하위 노드의 주솟값이 들어있는데, `struct page_t`에서는 하위 페이지의 page number가 들어가야한다.  
+1. 주어진 bpt.c 의 구조체 `node`는 하나의 page와 같다. 이 `node` 대신 `struct page_t` 구조체를 만들어 사용해야한다.  
+* `node`의 경우, `pointers`에 하위 노드의 주솟값이 들어있는데, `struct page_t`에는 하위 페이지의 page number가 들어가야한다.  
 * Leaf Node에서 `pointers`의 마지막 index에는 right sibling 노드가 들어가고, Internal Node에서 `pointers`의 0번 index에는 첫번째 key보다 작은 키들을 가지고 있는 하위 노드가 들어간다. `struct page_t`에서는 위 값들을 따로 분리해서 저장하도록한다.
 
 2. 기존 bpt.c 에서는 default order를 4로 지정하여 Leaf, Internal node에서 동일한 branch factor을 사용한다. 구현할 on-disk b+ tree에서는 Leaf Page의 경우 32, Internal Page의 경우 249의 branch factor을 갖도록 정해져 있으므로, 두 order를 따로 지정해야한다. 
