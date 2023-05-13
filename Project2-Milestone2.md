@@ -18,7 +18,7 @@
 `db_api.c`가 가장 상위 layer이고, 이는 `bpt.c`의 함수들을 이용한다. 그 다음 layer는 `bpt.c`가 되고 `file.c`의 기능을 이용한다. `file.c`는 가장 하위 Layer가 되어 disk에 접근하게 된다. 각 layer는 다른 layer의 동작에 영향을 끼치지 않는다.  
 
 ### 1. `db_api.c`, `db_api.h`  
-*  사용자가 위의 command들을 실행하기 위해 사용할 수 있는 API  
+*  사용자가 사용할 수 있는 API를 제공  
 ``` c
 int open_table (char *pathname);
 ```
@@ -42,6 +42,7 @@ int db_delete (int64_t key);
 *  DBMS 의 layered architecture에서 File Manager 및 Disk space Manager 의 역할을 담당한다.
 *  Disk 에 접근하기 위해서 File System을 사용한다.
 *  Open system call을 사용하여 실제 data file에 접근하여 data file의 내용을 바꾼다. 
+*  상위 레이어에 제공하는 API
 ``` c
 pagenum_t file_alloc_page ()
 ```
@@ -63,13 +64,13 @@ Data file에 직접 접근하여 Disk I/O를 수행하는 layer이며, `file.c` 
 Disk에서 memory로 page를 가져올 때, `struct page_t` 타입에 page를 담는다.  
 이때, 이 layer에서는 page의 종류에 관계없이 동작을 수행하므로, 본 구조체는 page size(4096 byte)의 크기를 갖는 char형 배열만을 가지고 있도록 하였다.  
 ``` c
+// in-memory page structure
 typedef struct page_t {
-  // in-memory page structure
   char data[PAGE_SIZE];
 } page_t;
 ```
 
-여기서는 다섯개의 기능을 구현하였다.  
+여기서는 다섯개의 기능을 제공한다.  
 1. `file_alloc_page` : data file에 page를 할당한다.  
 이때, free page가 존재하면 존재하는 free page를 할당하고, 존재하지 않는다면 data file의 크기를 한 페이지 사이즈만큼 늘려 생성된 새로운 page를 할당한다.  
 2. `file_free_page` : data file에서 주어진 page number에 해당하는 page를 free page list에 추가한다.  
@@ -79,7 +80,7 @@ typedef struct page_t {
 새로운 파일을 생성할 때, 생성된 파일의 header page도 초기화해준다.   
 
 ## 4. Index Management
-B+ tree의 구조를 관리하는 layer이며, `bpt.c`를 통해 구현하였다.  
+B+ tree의 구조를 관리하는 layer이며, `bpt.c`에 구현하였다.  
 Insert, Delete, Find, Open(file)의 기능이 구현되어 있으며, 위의 Disk Space Manager를 통해 각 기능의 실행이 disk에 즉각적으로 반영된다.  
 추가적으로 각 함수들이 잘 동작하는지 확인하기 위하여 tree를 print하는 함수도 구현되어있다.  
 
@@ -91,10 +92,12 @@ Insert, Delete, Find, Open(file)의 기능이 구현되어 있으며, 위의 Dis
 #define INTERNAL_ORDER 249
 ```
 
-2. 본 layer에서는 각 page의 구별이 필요하므로, 각 page의 구조체를 만들었다. 이때, file.c에서는 각 page의 종류를 구별하지 않는다. 따라서 file.c의 함수들을 이용해 각 page들을 통째로 읽고 쓰고 하기 위해서 page layout에 따라 값이 들어가지 않고 비어있는 공간부분에 padding을 주어 각 구조체의 크기가 Page size인 4096 byte 에 맞춰지게 하였다. 이렇게 하면 각 page 구조체가 byte단위로 명세에 주어진 data file의 page layout과 동일하게 되어, 그대로 `page_t`로 type casting하여 사용할 수 있다.  
+2. 본 layer에서는 각 page의 구별이 필요하므로, 각 page의 구조체를 만들었다. 
+- 이때, file.c에서는 각 page의 종류를 구별하지 않는다. 따라서 file.c의 함수들을 이용해 각 page들을 통째로 읽고 쓰고 하기 위해서 page layout에 따라 값이 들어가지 않고 비어있는 공간부분에 padding을 주어 각 구조체의 크기가 Page size인 4096 byte 에 맞춰지게 하였다. 
+- 이렇게 하면 각 page 구조체가 byte단위로 명세에 주어진 data file의 page layout과 동일하게 되어, 그대로 `page_t`로 type casting하여 사용할 수 있다.  
 
-정의한 구조체는 `struct bpt_page_t`, `header_page_t`, `free_page_t` 세 종류가 있으며, `struct bpt_page_t`는 leaf page와 internal page 두 종류를 커버한다.  
-또한 leaf page와 internal page의 레코드의 구성이 다르기 때문에 `struct bpt_page_t`의 레코드를 저장하는 멤버로 두 종류의 레코드 중 선택할 수 있는 `union records_t` 를 사용하여, page header 부분을 제외한 3968 byte를 채웠다.  
+- 정의한 구조체는 `struct bpt_page_t`, `header_page_t`, `free_page_t` 세 종류가 있으며, `struct bpt_page_t`는 leaf page와 internal page 두 종류를 커버한다.  
+- 또한 leaf page와 internal page의 레코드의 구성이 다르기 때문에 `struct bpt_page_t`의 레코드를 저장하는 멤버로 두 종류의 레코드 중 선택할 수 있는 `union records_t` 를 사용하여, page header 부분을 제외한 3968 byte를 채웠다.  
 
 ``` c
 typedef struct bpt_page_t {
@@ -131,10 +134,10 @@ typedef struct free_page_t {
 
 
 ## 5. DB API  
-Application Layer에서 command를 위해 사용하는 API이며, `db_api.c`를 통해 구현하였다.  
-`db_insert`, `db_find`, `db_delete` 를 할 때, 이전에 `open_table`이 이루어지지 않아 file descriptor이 -1인 상태라면 기능을 수행하지 않는다.
-`open_table`이 이루어질때 마다 정적 변수 `unique_table_id`를 1씩 증가시켜 돌려준다.  
-추가적으로 테스트를 위한 `main.c`에서는 switch 문을 통해 command를 입력받아 api를 호출하였다.
+- Application Layer에서 command를 위해 사용하는 API이며, `db_api.c`에 구현하였다.  
+- `db_insert`, `db_find`, `db_delete` 를 할 때, 이전에 `open_table`이 이루어지지 않아 file descriptor이 -1인 상태라면 기능을 수행하지 않는다.
+- `open_table`이 이루어질때 마다 정적 변수 `unique_table_id`를 1씩 증가시켜 돌려준다.  
+- 추가적으로 테스트를 위한 `main.c`에서는 switch 문을 통해 command를 입력받아 api를 호출하였다.
 
 ## 6. Delayed Merge
 B+ Tree 에서는 한 page에서 최소로 가져야하는 key의 개수가 있다. 따라서 Tree에서 key를 delete한 뒤, 해당 page의 key의 개수가 이보다 작아지게 되면 이웃한 페이지에서 entry를 가져오는 redistribute 혹은 이웃한 페이지와 합치는 merge를 수행하게 된다.  
